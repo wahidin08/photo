@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#000000">
+    <title>Mobile Photo Booth Studio</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Glassmorphism Base */
+        .glass {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        
+        .glass-dark {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Camera Preview Mirror */
+        .camera-mirror {
+            transform: scaleX(-1);
+        }
+        
+        /* Flash Animation */
+        @keyframes flash {
+            0% { opacity: 0; }
+            50% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        
+        .flash-effect {
+            animation: flash 0.3s ease-out;
+        }
+        
+        /* Countdown Animation */
+        @keyframes countdownPulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .countdown-pulse {
+            animation: countdownPulse 1s ease-in-out;
+        }
+        
+        /* Button Press Animation */
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+        
+        /* Shutter Button */
+        .shutter-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: white;
+            border: 4px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+        }
+        
+        .shutter-btn:active {
+            transform: scale(0.9);
+            background: #f0f0f0;
+        }
+        
+        .shutter-btn-inner {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: white;
+            border: 3px solid #333;
+            margin: 4px;
+        }
+        
+        /* Filter Previews */
+        .filter-thumb {
+            transition: all 0.3s ease;
+        }
+        
+        .filter-thumb.active {
+            border: 3px solid #fff;
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        
+        /* Frame Overlays */
+        .frame-polaroid::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 20px solid white;
+            border-bottom-width: 80px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        
+        .frame-birthday::after {
+            content: '🎉 Happy Birthday! 🎂';
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        
+        .frame-birthday {
+            border: 15px solid #ffd93d;
+            border-radius: 20px;
+        }
+        
+        .frame-aesthetic::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            border: 3px solid rgba(255,255,255,0.8);
+            pointer-events: none;
+        }
+        
+        /* Scrollbar hide */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        /* Filter CSS Classes */
+        .filter-normal { filter: none; }
+        .filter-bw { filter: grayscale(100%); }
+        .filter-vintage { filter: sepia(60%) contrast(1.1) brightness(0.95); }
+        .filter-warm { filter: sepia(30%) saturate(1.4) hue-rotate(-10deg); }
+        .filter-cool { filter: hue-rotate(180deg) saturate(0.8) brightness(1.1); }
+        .filter-contrast { filter: contrast(1.5) saturate(1.2); }
+        .filter-beauty { filter: brightness(1.1) saturate(0.9) contrast(0.95); }
+        
+        /* Smooth transitions */
+        .fade-enter {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        .fade-enter-active {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.3s ease;
+        }
+        .fade-exit {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .fade-exit-active {
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+        }
+        
+        /* Loading spinner */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Flash Overlay -->
+    <div id="flashOverlay" class="fixed inset-0 bg-white opacity-0 pointer-events-none z-50"></div>
+
+    <!-- App Container -->
+    <div id="app" class="relative w-full h-full flex flex-col">
+        
+        <!-- Header -->
+        <header class="absolute top-0 left-0 right-0 z-40 p-4 flex justify-between items-center">
+            <div class="glass rounded-full px-4 py-2">
+                <h1 class="text-sm font-semibold tracking-wide">📸 Photo Booth</h1>
+            </div>
+            <button id="settingsBtn" class="glass rounded-full p-2 btn-press hover:bg-white/20 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Camera View -->
+        <div id="cameraView" class="flex-1 relative bg-black">
+            <video id="video" class="w-full h-full object-cover camera-mirror" autoplay playsinline muted></video>
+            <canvas id="canvas" class="hidden"></canvas>
+            
+            <!-- Focus Frame -->
+            <div id="focusFrame" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-20 h-20 border-2 border-white/50 rounded-lg pointer-events-none opacity-0 transition-opacity duration-300">
+                <div class="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-white"></div>
+                <div class="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-white"></div>
+                <div class="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-white"></div>
+                <div class="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-white"></div>
+            </div>
+
+            <!-- Countdown Overlay -->
+            <div id="countdownOverlay" class="absolute inset-0 flex items-center justify-center z-30 hidden">
+                <div id="countdownNumber" class="text-9xl font-bold text-white drop-shadow-2xl countdown-pulse">3</div>
+            </div>
+
+            <!-- Multi-shot Indicator -->
+            <div id="multiShotIndicator" class="absolute top-20 left-1/2 transform -translate-x-1/2 glass rounded-full px-4 py-2 hidden">
+                <span class="text-sm font-medium">📸 <span id="shotCount">1</span>/4</span>
+            </div>
+        </div>
+
+        <!-- Preview View -->
+        <div id="previewView" class="hidden flex-1 relative bg-black flex items-center justify-center p-4">
+            <img id="previewImage" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl" alt="Preview">
+            
+            <!-- Frame Preview Container -->
+            <div id="frameContainer" class="absolute inset-4 flex items-center justify-center pointer-events-none">
+                <div id="frameOverlay" class="relative w-full max-w-md aspect-[3/4]"></div>
+            </div>
+        </div>
+
+        <!-- Gallery View -->
+        <div id="galleryView" class="hidden flex-1 relative bg-gradient-to-b from-gray-900 to-black p-4 overflow-y-auto">
+            <div class="glass rounded-2xl p-4 mb-4">
+                <h2 class="text-lg font-semibold mb-2">Your Photos</h2>
+                <p class="text-sm text-white/70" id="galleryCount">0 photos</p>
+            </div>
+            <div id="galleryGrid" class="grid grid-cols-2 gap-3 pb-20">
+                <!-- Photos will be inserted here -->
+            </div>
+        </div>
+
+        <!-- Filter Bar (Camera Mode) -->
+        <div id="filterBar" class="absolute bottom-32 left-0 right-0 z-30 px-4">
+            <div class="glass rounded-2xl p-3 overflow-x-auto no-scrollbar">
+                <div class="flex gap-3" id="filterList">
+                    <button class="filter-thumb active min-w-[70px] h-[70px] rounded-xl overflow-hidden relative" data-filter="normal">
+                        <div class="w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center text-xs font-medium">Normal</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-bw" data-filter="bw">
+                        <div class="w-full h-full bg-gradient-to-br from-gray-400 to-gray-600 flex items-center justify-center text-xs font-medium text-white">B&W</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-vintage" data-filter="vintage">
+                        <div class="w-full h-full bg-gradient-to-br from-yellow-600 to-orange-700 flex items-center justify-center text-xs font-medium text-white">Vintage</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-warm" data-filter="warm">
+                        <div class="w-full h-full bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-xs font-medium text-white">Warm</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-cool" data-filter="cool">
+                        <div class="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-xs font-medium text-white">Cool</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-contrast" data-filter="contrast">
+                        <div class="w-full h-full bg-gradient-to-br from-red-500 to-pink-600 flex items-center justify-center text-xs font-medium text-white">Contrast</div>
+                    </button>
+                    <button class="filter-thumb min-w-[70px] h-[70px] rounded-xl overflow-hidden relative filter-beauty" data-filter="beauty">
+                        <div class="w-full h-full bg-gradient-to-br from-pink-300 to-rose-400 flex items-center justify-center text-xs font-medium text-white">Beauty</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Frame Selection (Preview Mode) -->
+        <div id="frameBar" class="hidden absolute bottom-32 left-0 right-0 z-30 px-4">
+            <div class="glass rounded-2xl p-3 overflow-x-auto no-scrollbar">
+                <div class="flex gap-3" id="frameList">
+                    <button class="frame-thumb active min-w-[70px] h-[70px] rounded-xl bg-white/20 flex items-center justify-center text-xs font-medium" data-frame="none">None</button>
+                    <button class="frame-thumb min-w-[70px] h-[70px] rounded-xl bg-white flex items-center justify-center text-xs font-medium text-gray-800 border-4 border-white" data-frame="polaroid">Polaroid</button>
+                    <button class="frame-thumb min-w-[70px] h-[70px] rounded-xl bg-yellow-300 flex items-center justify-center text-xs font-medium text-yellow-800" data-frame="birthday">🎂</button>
+                    <button class="frame-thumb min-w-[70px] h-[70px] rounded-xl bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xs font-medium text-white border-2 border-white/50" data-frame="aesthetic">Aesthetic</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Controls -->
+        
+        <!-- Camera Controls -->
+        <div id="cameraControls" class="absolute bottom-0 left-0 right-0 z-40 p-6 pb-8 glass-dark">
+            <div class="flex items-center justify-between max-w-md mx-auto">
+                <!-- Gallery Button -->
+                <button id="galleryBtn" class="btn-press p-3 rounded-full hover:bg-white/10 transition">
+                    <div class="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center overflow-hidden" id="lastPhotoThumb">
+                        <svg class="w-5 h-5 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                </button>
+
+                <!-- Shutter Button -->
+                <div class="relative">
+                    <button id="shutterBtn" class="shutter-btn btn-press flex items-center justify-center">
+                        <div class="shutter-btn-inner"></div>
+                    </button>
+                    <!-- Timer Badge -->
+                    <div id="timerBadge" class="absolute -top-2 -right-2 w-6 h-6 bg-yellow-400 rounded-full flex items-center justify-center text-xs font-bold text-gray-900 hidden">3</div>
+                </div>
+
+                <!-- Switch Camera Button -->
+                <button id="switchCameraBtn" class="btn-press p-3 rounded-full hover:bg-white/10 transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Timer Options -->
+            <div class="flex justify-center gap-4 mt-4">
+                <button class="timer-option px-3 py-1 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 transition" data-time="0">Off</button>
+                <button class="timer-option px-3 py-1 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 transition" data-time="3">3s</button>
+                <button class="timer-option px-3 py-1 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 transition" data-time="5">5s</button>
+                <button class="timer-option px-3 py-1 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 transition" data-time="10">10s</button>
+            </div>
+
+            <!-- Multi-shot Toggle -->
+            <div class="flex justify-center mt-3">
+                <button id="multiShotBtn" class="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span>Multi-shot: <span id="multiShotStatus">Off</span></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Preview Controls -->
+        <div id="previewControls" class="hidden absolute bottom-0 left-0 right-0 z-40 p-6 pb-8 glass-dark">
+            <div class="flex items-center justify-between max-w-md mx-auto">
+                <button id="retakeBtn" class="btn-press px-6 py-3 rounded-full glass font-medium text-sm hover:bg-white/20 transition">
+                    Retake
+                </button>
+                
+                <div class="flex gap-3">
+                    <button id="saveBtn" class="btn-press px-6 py-3 rounded-full bg-green-500 font-medium text-sm hover:bg-green-600 transition shadow-lg">
+                        Save
+                    </button>
+                    <button id="downloadBtn" class="btn-press px-6 py-3 rounded-full bg-blue-500 font-medium text-sm hover:bg-blue-600 transition shadow-lg">
+                        Download
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gallery Controls -->
+        <div id="galleryControls" class="hidden absolute bottom-0 left-0 right-0 z-40 p-6 pb-8 glass-dark">
+            <div class="flex items-center justify-center gap-4">
+                <button id="backToCameraBtn" class="btn-press px-8 py-3 rounded-full glass font-medium text-sm hover:bg-white/20 transition">
+                    Back to Camera
+                </button>
+                <button id="clearGalleryBtn" class="btn-press px-6 py-3 rounded-full bg-red-500/80 font-medium text-sm hover:bg-red-600 transition">
+                    Clear All
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="glass rounded-2xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-semibold mb-4">Settings</h3>
+            
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm">Sound Effects</span>
+                    <button id="soundToggle" class="w-12 h-6 rounded-full bg-green-500 relative transition-colors">
+                        <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-transform"></div>
+                    </button>
+                </div>
+                
+                <div class="flex items-center justify-between">
+                    <span class="text-sm">Vibration</span>
+                    <button id="vibrationToggle" class="w-12 h-6 rounded-full bg-green-500 relative transition-colors">
+                        <div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-transform"></div>
+                    </button>
+                </div>
+                
+                <div class="flex items-center justify-between">
+                    <span class="text-sm">Quality</span>
+                    <select id="qualitySelect" class="bg-white/20 rounded-lg px-3 py-1 text-sm outline-none">
+                        <option value="high">High</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button id="closeSettingsBtn" class="mt-6 w-full py-3 rounded-xl bg-white/20 hover:bg-white/30 transition font-medium">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 glass px-6 py-3 rounded-full text-sm font-medium opacity-0 transition-opacity duration-300 pointer-events-none z-50">
+        Notification
+    </div>
+
+    <script>
+        /**
+         * Mobile Photo Booth Studio
+         * Production-ready camera app with filters, frames, and gallery
+         */
+
+        // ==========================================
+        // State Management
+        // ==========================================
+        const state = {
+            stream: null,
+            facingMode: 'user', // 'user' = front, 'environment' = back
+            currentFilter: 'normal',
+            currentFrame: 'none',
+            countdownTime: 0,
+            isMultiShot: false,
+            multiShotCount: 0,
+            maxMultiShots: 4,
+            photos: [], // In-memory gallery
+            settings: {
+                sound: true,
+                vibration: true,
+                quality: 'medium'
+            },
+            isCapturing: false
+        };
+
+        // ==========================================
+        // DOM Elements
+        // ==========================================
+        const elements = {
+            video: document.getElementById('video'),
+            canvas: document.getElementById('canvas'),
+            previewImage: document.getElementById('previewImage'),
+            frameOverlay: document.getElementById('frameOverlay'),
+            flashOverlay: document.getElementById('flashOverlay'),
+            
+            // Views
+            cameraView: document.getElementById('cameraView'),
+            previewView: document.getElementById('previewView'),
+            galleryView: document.getElementById('galleryView'),
+            
+            // Controls
+            cameraControls: document.getElementById('cameraControls'),
+            previewControls: document.getElementById('previewControls'),
+            galleryControls: document.getElementById('galleryControls'),
+            
+            // Buttons
+            shutterBtn: document.getElementById('shutterBtn'),
+            switchCameraBtn: document.getElementById('switchCameraBtn'),
+            galleryBtn: document.getElementById('galleryBtn'),
+            retakeBtn: document.getElementById('retakeBtn'),
+            saveBtn: document.getElementById('saveBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            backToCameraBtn: document.getElementById('backToCameraBtn'),
+            clearGalleryBtn: document.getElementById('clearGalleryBtn'),
+            settingsBtn: document.getElementById('settingsBtn'),
+            closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+            multiShotBtn: document.getElementById('multiShotBtn'),
+            
+            // UI Elements
+            countdownOverlay: document.getElementById('countdownOverlay'),
+            countdownNumber: document.getElementById('countdownNumber'),
+            multiShotIndicator: document.getElementById('multiShotIndicator'),
+            shotCount: document.getElementById('shotCount'),
+            timerBadge: document.getElementById('timerBadge'),
+            filterBar: document.getElementById('filterBar'),
+            frameBar: document.getElementById('frameBar'),
+            galleryGrid: document.getElementById('galleryGrid'),
+            galleryCount: document.getElementById('galleryCount'),
+            lastPhotoThumb: document.getElementById('lastPhotoThumb'),
+            settingsModal: document.getElementById('settingsModal'),
+            toast: document.getElementById('toast'),
+            
+            // Timer options
+            timerOptions: document.querySelectorAll('.timer-option'),
+            
+            // Filter and Frame lists
+            filterList: document.getElementById('filterList'),
+            frameList: document.getElementById('frameList')
+        };
+
+        // ==========================================
+        // Audio Context for Sound Effects
+        // ==========================================
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (!state.settings.sound) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            if (type === 'shutter') {
+                oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.1);
+            } else if (type === 'countdown') {
+                oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.15);
+            } else if (type === 'beep') {
+                oscillator.frequency.setValueAtTime(1000, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.05);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.05);
+            }
+        }
+
+        // ==========================================
+        // Vibration
+        // ==========================================
+        function vibrate(pattern) {
+            if (state.settings.vibration && navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        // ==========================================
+        // Camera Functions
+        // ==========================================
+        async function initCamera() {
+            try {
+                // Stop existing stream
+                if (state.stream) {
+                    state.stream.getTracks().forEach(track => track.stop());
+                }
+
+                const constraints = {
+                    video: {
+                        facingMode: state.facingMode,
+                        width: { ideal: state.settings.quality === 'high' ? 1920 : state.settings.quality === 'medium' ? 1280 : 640 },
+                        height: { ideal: state.settings.quality === 'high' ? 1080 : state.settings.quality === 'medium' ? 720 : 480 }
+                    },
+                    audio: false
+                };
+
+                state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+                elements.video.srcObject = state.stream;
+                
+                // Wait for video to be ready
+                await new Promise((resolve) => {
+                    elements.video.onloadedmetadata = () => {
+                        elements.video.play();
+                        resolve();
+                    };
+                });
+                
+                showToast('Camera ready');
+            } catch (err) {
+                console.error('Camera error:', err);
+                showToast('Camera access denied. Please allow camera permissions.');
+            }
+        }
+
+        function switchCamera() {
+            state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+            
+            // Update mirror effect
+            if (state.facingMode === 'user') {
+                elements.video.classList.add('camera-mirror');
+            } else {
+                elements.video.classList.remove('camera-mirror');
+            }
+            
+            initCamera();
+            vibrate(50);
+        }
+
+        // ==========================================
+        // Capture Functions
+        // ==========================================
+        async function startCapture() {
+            if (state.isCapturing) return;
+            state.isCapturing = true;
+            
+            if (state.countdownTime > 0) {
+                await runCountdown();
+            }
+            
+            if (state.isMultiShot) {
+                await runMultiShot();
+            } else {
+                await capturePhoto();
+            }
+            
+            state.isCapturing = false;
+        }
+
+        async function runCountdown() {
+            elements.countdownOverlay.classList.remove('hidden');
+            
+            for (let i = state.countdownTime; i > 0; i--) {
+                elements.countdownNumber.textContent = i;
+                elements.countdownNumber.classList.remove('countdown-pulse');
+                void elements.countdownNumber.offsetWidth; // Trigger reflow
+                elements.countdownNumber.classList.add('countdown-pulse');
+                playSound('countdown');
+                vibrate(50);
+                await sleep(1000);
+            }
+            
+            elements.countdownOverlay.classList.add('hidden');
+        }
+
+        async function runMultiShot() {
+            elements.multiShotIndicator.classList.remove('hidden');
+            state.multiShotCount = 0;
+            
+            const photos = [];
+            for (let i = 0; i < state.maxMultiShots; i++) {
+                state.multiShotCount = i + 1;
+                elements.shotCount.textContent = state.multiShotCount;
+                
+                if (i > 0) {
+                    await sleep(800); // Delay between shots
+                }
+                
+                const photo = await capturePhotoData();
+                photos.push(photo);
+                
+                playSound('shutter');
+                vibrate(100);
+                triggerFlash();
+            }
+            
+            elements.multiShotIndicator.classList.add('hidden');
+            
+            // Create photo strip
+            createPhotoStrip(photos);
+        }
+
+        async function capturePhoto() {
+            playSound('shutter');
+            vibrate(100);
+            triggerFlash();
+            
+            const photo = await capturePhotoData();
+            showPreview(photo);
+        }
+
+        async function capturePhotoData() {
+            const video = elements.video;
+            const canvas = elements.canvas;
+            
+            // Set canvas dimensions to match video
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            
+            const ctx = canvas.getContext('2d', { alpha: false });
+            
+            // Apply mirror if front camera
+            if (state.facingMode === 'user') {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            
+            // Draw video frame
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Reset transform
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            
+            // Apply filter using canvas processing
+            applyCanvasFilter(ctx, canvas.width, canvas.height, state.currentFilter);
+            
+            return canvas.toDataURL('image/jpeg', 0.95);
+        }
+
+        function applyCanvasFilter(ctx, width, height, filter) {
+            if (filter === 'normal') return;
+            
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            
+            switch (filter) {
+                case 'bw':
+                    for (let i = 0; i < data.length; i += 4) {
+                        const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+                        data[i] = gray;
+                        data[i + 1] = gray;
+                        data[i + 2] = gray;
+                    }
+                    break;
+                    
+                case 'vintage':
+                    for (let i = 0; i < data.length; i += 4) {
+                        const r = data[i];
+                        const g = data[i + 1];
+                        const b = data[i + 2];
+                        
+                        data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
+                        data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
+                        data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+                    }
+                    break;
+                    
+                case 'warm':
+                    for (let i = 0; i < data.length; i += 4) {
+                        data[i] = Math.min(255, data[i] * 1.2);
+                        data[i + 2] = Math.max(0, data[i + 2] * 0.9);
+                    }
+                    break;
+                    
+                case 'cool':
+                    for (let i = 0; i < data.length; i += 4) {
+                        data[i] = Math.max(0, data[i] * 0.9);
+                        data[i + 2] = Math.min(255, data[i + 2] * 1.1);
+                    }
+                    break;
+                    
+                case 'contrast':
+                    for (let i = 0; i < data.length; i += 4) {
+                        data[i] = Math.min(255, Math.max(0, (data[i] - 128) * 1.5 + 128));
+                        data[i + 1] = Math.min(255, Math.max(0, (data[i + 1] - 128) * 1.5 + 128));
+                        data[i + 2] = Math.min(255, Math.max(0, (data[i + 2] - 128) * 1.5 + 128));
+                    }
+                    break;
+                    
+                case 'beauty':
+                    for (let i = 0; i < data.length; i += 4) {
+                        // Slight brightness and smoothing effect
+                        data[i] = Math.min(255, data[i] * 1.1);
+                        data[i + 1] = Math.min(255, data[i + 1] * 1.1);
+                        data[i + 2] = Math.min(255, data[i + 2] * 1.1);
+                    }
+                    break;
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function createPhotoStrip(photos) {
+            const canvas = elements.canvas;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            
+            const photoWidth = 400;
+            const photoHeight = 300;
+            const gap = 20;
+            const padding = 30;
+            
+            canvas.width = photoWidth + (padding * 2);
+            canvas.height = (photoHeight * photos.length) + (gap * (photos.length - 1)) + (padding * 2) + 60;
+            
+            // White background
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw each photo
+            photos.forEach((photo, index) => {
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const y = padding + (index * (photoHeight + gap));
+                        ctx.drawImage(img, padding, y, photoWidth, photoHeight);
+                        resolve();
+                    };
+                    img.src = photo;
+                });
+            });
+            
+            // Add text
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 20px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText('Photo Booth Strip', canvas.width / 2, canvas.height - 20);
+            
+            setTimeout(() => {
+                const stripData = canvas.toDataURL('image/jpeg', 0.95);
+                showPreview(stripData);
+            }, 100);
+        }
+
+        function triggerFlash() {
+            elements.flashOverlay.classList.add('flash-effect');
+            setTimeout(() => {
+                elements.flashOverlay.classList.remove('flash-effect');
+            }, 300);
+        }
+
+        // ==========================================
+        // Preview Functions
+        // ==========================================
+        function showPreview(photoData) {
+            state.photos.push({
+                id: Date.now(),
+                data: photoData,
+                timestamp: new Date().toLocaleString()
+            });
+            
+            updateGalleryThumb();
+            elements.previewImage.src = photoData;
+            
+            // Switch views
+            elements.cameraView.classList.add('hidden');
+            elements.previewView.classList.remove('hidden');
+            elements.cameraControls.classList.add('hidden');
+            elements.previewControls.classList.remove('hidden');
+            elements.filterBar.classList.add('hidden');
+            elements.frameBar.classList.remove('hidden');
+            
+            // Apply current frame
+            applyFrame(state.currentFrame);
+        }
+
+        function applyFrame(frame) {
+            const overlay = elements.frameOverlay;
+            overlay.className = 'relative w-full max-w-md aspect-[3/4]';
+            
+            switch (frame) {
+                case 'polaroid':
+                    overlay.classList.add('frame-polaroid');
+                    break;
+                case 'birthday':
+                    overlay.classList.add('frame-birthday');
+                    break;
+                case 'aesthetic':
+                    overlay.classList.add('frame-aesthetic');
+                    break;
+            }
+        }
+
+        function retake() {
+            elements.previewView.classList.add('hidden');
+            elements.cameraView.classList.remove('hidden');
+            elements.previewControls.classList.add('hidden');
+            elements.cameraControls.classList.remove('hidden');
+            elements.frameBar.classList.add('hidden');
+            elements.filterBar.classList.remove('hidden');
+            
+            // Remove last photo if retaking
+            if (state.photos.length > 0 && !state.isMultiShot) {
+                state.photos.pop();
+                updateGalleryThumb();
+            }
+        }
+
+        function savePhoto() {
+            const photo = state.photos[state.photos.length - 1];
+            if (photo) {
+                showToast('Photo saved to gallery!');
+                vibrate([50, 100, 50]);
+            }
+        }
+
+        function downloadPhoto() {
+            const photo = state.photos[state.photos.length - 1];
+            if (!photo) return;
+            
+            const link = document.createElement('a');
+            link.download = `photobooth_${Date.now()}.jpg`;
+            link.href = photo.data;
+            link.click();
+            
+            showToast('Downloading...');
+            vibrate(50);
+        }
+
+        // ==========================================
+        // Gallery Functions
+        // ==========================================
+        function showGallery() {
+            renderGallery();
+            elements.cameraView.classList.add('hidden');
+            elements.previewView.classList.add('hidden');
+            elements.galleryView.classList.remove('hidden');
+            elements.cameraControls.classList.add('hidden');
+            elements.previewControls.classList.add('hidden');
+            elements.galleryControls.classList.remove('hidden');
+            elements.filterBar.classList.add('hidden');
+            elements.frameBar.classList.add('hidden');
+        }
+
+        function renderGallery() {
+            elements.galleryGrid.innerHTML = '';
+            elements.galleryCount.textContent = `${state.photos.length} photo${state.photos.length !== 1 ? 's' : ''}`;
+            
+            if (state.photos.length === 0) {
+                elements.galleryGrid.innerHTML = `
+                    <div class="col-span-2 text-center py-12 text-white/50">
+                        <svg class="w-16 h-16 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <p>No photos yet</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Show in reverse order (newest first)
+            [...state.photos].reverse().forEach((photo) => {
+                const div = document.createElement('div');
+                div.className = 'relative group aspect-square rounded-xl overflow-hidden glass';
+                div.innerHTML = `
+                    <img src="${photo.data}" class="w-full h-full object-cover" alt="Photo">
+                    <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <button onclick="downloadGalleryPhoto(${photo.id})" class="p-2 rounded-full bg-white/20 hover:bg-white/40 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                            </svg>
+                        </button>
+                        <button onclick="deletePhoto(${photo.id})" class="p-2 rounded-full bg-red-500/80 hover:bg-red-600 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
+                        <p class="text-xs text-white/80">${photo.timestamp}</p>
+                    </div>
+                `;
+                elements.galleryGrid.appendChild(div);
+            });
+        }
+
+        function updateGalleryThumb() {
+            if (state.photos.length > 0) {
+                const lastPhoto = state.photos[state.photos.length - 1];
+                elements.lastPhotoThumb.innerHTML = `<img src="${lastPhoto.data}" class="w-full h-full object-cover rounded-lg">`;
+            }
+        }
+
+        function deletePhoto(id) {
+            state.photos = state.photos.filter(p => p.id !== id);
+            renderGallery();
+            updateGalleryThumb();
+            showToast('Photo deleted');
+        }
+
+        function clearGallery() {
+            if (state.photos.length === 0) return;
+            
+            if (confirm('Delete all photos?')) {
+                state.photos = [];
+                renderGallery();
+                updateGalleryThumb();
+                showToast('Gallery cleared');
+            }
+        }
+
+        function backToCamera() {
+            elements.galleryView.classList.add('hidden');
+            elements.cameraView.classList.remove('hidden');
+            elements.galleryControls.classList.add('hidden');
+            elements.cameraControls.classList.remove('hidden');
+            elements.filterBar.classList.remove('hidden');
+        }
+
+        // Global functions for onclick handlers
+        window.downloadGalleryPhoto = function(id) {
+            const photo = state.photos.find(p => p.id === id);
+            if (photo) {
+                const link = document.createElement('a');
+                link.download = `photobooth_${id}.jpg`;
+                link.href = photo.data;
+                link.click();
+            }
+        };
+
+        window.deletePhoto = function(id) {
+            deletePhoto(id);
+        };
+
+        // ==========================================
+        // Filter & Frame Selection
+        // ==========================================
+        function setupFilters() {
+            elements.filterList.addEventListener('click', (e) => {
+                const btn = e.target.closest('.filter-thumb');
+                if (!btn) return;
+                
+                // Update active state
+                elements.filterList.querySelectorAll('.filter-thumb').forEach(f => f.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // Apply filter
+                state.currentFilter = btn.dataset.filter;
+                elements.video.className = `w-full h-full object-cover camera-mirror filter-${state.currentFilter}`;
+                
+                playSound('beep');
+                vibrate(30);
+            });
+        }
+
+        function setupFrames() {
+            elements.frameList.addEventListener('click', (e) => {
+                const btn = e.target.closest('.frame-thumb');
+                if (!btn) return;
+                
+                elements.frameList.querySelectorAll('.frame-thumb').forEach(f => f.classList.remove('active'));
+                btn.classList.add('active');
+                
+                state.currentFrame = btn.dataset.frame;
+                applyFrame(state.currentFrame);
+                
+                playSound('beep');
+                vibrate(30);
+            });
+        }
+
+        // ==========================================
+        // Timer Options
+        // ==========================================
+        function setupTimerOptions() {
+            elements.timerOptions.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    elements.timerOptions.forEach(b => {
+                        b.classList.remove('bg-yellow-400', 'text-gray-900');
+                        b.classList.add('bg-white/10');
+                    });
+                    
+                    btn.classList.remove('bg-white/10');
+                    btn.classList.add('bg-yellow-400', 'text-gray-900');
+                    
+                    state.countdownTime = parseInt(btn.dataset.time);
+                    
+                    if (state.countdownTime > 0) {
+                        elements.timerBadge.textContent = state.countdownTime;
+                        elements.timerBadge.classList.remove('hidden');
+                    } else {
+                        elements.timerBadge.classList.add('hidden');
+                    }
+                    
+                    playSound('beep');
+                    vibrate(30);
+                });
+            });
+        }
+
+        // ==========================================
+        // Multi-shot Toggle
+        // ==========================================
+        function setupMultiShot() {
+            elements.multiShotBtn.addEventListener('click', () => {
+                state.isMultiShot = !state.isMultiShot;
+                document.getElementById('multiShotStatus').textContent = state.isMultiShot ? 'On' : 'Off';
+                elements.multiShotBtn.classList.toggle('bg-yellow-400', state.isMultiShot);
+                elements.multiShotBtn.classList.toggle('text-gray-900', state.isMultiShot);
+                
+                playSound('beep');
+                vibrate(30);
+            });
+        }
+
+        // ==========================================
+        // Settings
+        // ==========================================
+        function setupSettings() {
+            elements.settingsBtn.addEventListener('click', () => {
+                elements.settingsModal.classList.remove('hidden');
+            });
+            
+            elements.closeSettingsBtn.addEventListener('click', () => {
+                elements.settingsModal.classList.add('hidden');
+            });
+            
+            // Sound toggle
+            const soundToggle = document.getElementById('soundToggle');
+            soundToggle.addEventListener('click', () => {
+                state.settings.sound = !state.settings.sound;
+                updateToggle(soundToggle, state.settings.sound);
+            });
+            
+            // Vibration toggle
+            const vibrationToggle = document.getElementById('vibrationToggle');
+            vibrationToggle.addEventListener('click', () => {
+                state.settings.vibration = !state.settings.vibration;
+                updateToggle(vibrationToggle, state.settings.vibration);
+            });
+            
+            // Quality select
+            document.getElementById('qualitySelect').addEventListener('change', (e) => {
+                state.settings.quality = e.target.value;
+                initCamera(); // Reinitialize with new quality
+            });
+        }
+
+        function updateToggle(btn, isOn) {
+            if (isOn) {
+                btn.classList.remove('bg-gray-400');
+                btn.classList.add('bg-green-500');
+                btn.querySelector('div').style.transform = 'translateX(0)';
+            } else {
+                btn.classList.remove('bg-green-500');
+                btn.classList.add('bg-gray-400');
+                btn.querySelector('div').style.transform = 'translateX(-24px)';
+            }
+        }
+
+        // ==========================================
+        // Utility Functions
+        // ==========================================
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function showToast(message) {
+            elements.toast.textContent = message;
+            elements.toast.classList.remove('opacity-0');
+            
+            setTimeout(() => {
+                elements.toast.classList.add('opacity-0');
+            }, 2000);
+        }
+
+        // ==========================================
+        // Event Listeners
+        // ==========================================
+        function setupEventListeners() {
+            elements.shutterBtn.addEventListener('click', startCapture);
+            elements.switchCameraBtn.addEventListener('click', switchCamera);
+            elements.galleryBtn.addEventListener('click', showGallery);
+            elements.retakeBtn.addEventListener('click', retake);
+            elements.saveBtn.addEventListener('click', savePhoto);
+            elements.downloadBtn.addEventListener('click', downloadPhoto);
+            elements.backToCameraBtn.addEventListener('click', backToCamera);
+            elements.clearGalleryBtn.addEventListener('click', clearGallery);
+            
+            // Tap to focus (visual feedback only)
+            elements.video.addEventListener('click', () => {
+                const focusFrame = document.getElementById('focusFrame');
+                focusFrame.style.opacity = '1';
+                setTimeout(() => {
+                    focusFrame.style.opacity = '0';
+                }, 1000);
+            });
+            
+            // Prevent double tap zoom
+            document.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+            }, { passive: false });
+        }
+
+        // ==========================================
+        // Initialization
+        // ==========================================
+        function init() {
+            setupFilters();
+            setupFrames();
+            setupTimerOptions();
+            setupMultiShot();
+            setupSettings();
+            setupEventListeners();
+            
+            // Initialize camera
+            initCamera();
+            
+            // Set default timer
+            elements.timerOptions[0].classList.add('bg-yellow-400', 'text-gray-900');
+            elements.timerOptions[0].classList.remove('bg-white/10');
+            
+            // Check for saved photos in session
+            if (state.photos.length > 0) {
+                updateGalleryThumb();
+            }
+            
+            // Handle visibility change (pause camera when backgrounded)
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && state.stream) {
+                    state.stream.getTracks().forEach(track => track.stop());
+                } else if (!document.hidden) {
+                    initCamera();
+                }
+            });
+            
+            // Handle orientation change
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    initCamera();
+                }, 300);
+            });
+        }
+
+        // Start the app when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
